@@ -3,8 +3,12 @@ export const COURTS = [
   { id: "court-2", name: "Court 2", surface: "Championship blue" },
 ] as const;
 
-export const TIME_SLOTS = Array.from({ length: 15 }, (_, index) => {
-  const hour = index + 7;
+const OPENING_HOUR = 8;
+const CLOSING_HOUR = 2;
+const SLOT_COUNT = (CLOSING_HOUR - OPENING_HOUR + 24) % 24;
+
+export const TIME_SLOTS = Array.from({ length: SLOT_COUNT }, (_, index) => {
+  const hour = (OPENING_HOUR + index) % 24;
   return `${String(hour).padStart(2, "0")}:00`;
 });
 

@@ -7,11 +7,11 @@ import {
   ChevronRight,
   Clock3,
   MapPin,
+  Phone,
   RefreshCw,
   Settings,
   ShieldCheck,
   Sparkles,
-  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -45,6 +45,7 @@ import {
   type CourtId,
   type ReservedSlot,
 } from "@/lib/reservations";
+import { BUSINESS } from "@/lib/business";
 
 type SelectedSlot = { courtId: CourtId; startTime: string };
 
@@ -240,18 +241,18 @@ export function ReservationApp() {
           <div className="flex items-center gap-3">
             <img
               src="/paddle-bay-logo.png"
-              alt="Paddle Bay Pickleball Court logo"
+              alt={`${BUSINESS.name} logo`}
               width={64}
               height={64}
               className="size-14 shrink-0 rounded-full bg-white object-contain sm:size-16"
             />
             <div>
-              <p className="text-base font-semibold tracking-tight">Paddle Bay</p>
+              <p className="text-base font-semibold tracking-tight">{BUSINESS.name}</p>
               <p className="text-xs text-white/60">Pickleball reservations</p>
             </div>
           </div>
           <div className="hidden items-center gap-4 text-sm text-white/70 sm:flex">
-            <span className="flex items-center gap-2"><MapPin className="size-4 text-[#86c51a]" />Open daily · 7 AM–10 PM</span>
+            <span className="flex items-center gap-2"><Clock3 className="size-4 text-[#86c51a]" />{BUSINESS.hours}</span>
             <a href="/admin" className="flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 hover:bg-white/10 hover:text-white"><Settings className="size-4" />Admin</a>
           </div>
         </div>
@@ -269,7 +270,7 @@ export function ReservationApp() {
           </div>
           <div className="flex gap-7 border-l border-white/15 pl-6 text-sm">
             <div><span className="block text-2xl font-semibold text-[#86c51a]">2</span><span className="text-white/60">courts</span></div>
-            <div><span className="block text-2xl font-semibold text-[#86c51a]">15</span><span className="text-white/60">daily slots</span></div>
+            <div><span className="block text-2xl font-semibold text-[#86c51a]">{TIME_SLOTS.length}</span><span className="text-white/60">daily slots</span></div>
           </div>
         </div>
       </section>
@@ -368,10 +369,11 @@ export function ReservationApp() {
       </div>
 
       <section className="border-t border-border bg-[#edf3fa]">
-        <div className="mx-auto grid max-w-7xl gap-5 px-5 py-7 text-sm text-[#365b80] sm:grid-cols-3 sm:px-8">
-          <p className="flex items-center gap-2"><Clock3 className="size-4 text-[#5f8e10]" />One-hour reservations</p>
-          <p className="flex items-center gap-2"><Users className="size-4 text-[#5f8e10]" />Up to 8 players</p>
-          <p className="flex items-center gap-2"><CalendarDays className="size-4 text-[#5f8e10]" />Owner approval before confirmation</p>
+        <div className="mx-auto grid max-w-7xl gap-5 px-5 py-7 text-sm text-[#365b80] sm:grid-cols-2 sm:px-8 lg:grid-cols-4">
+          <p className="flex items-start gap-2"><Clock3 className="mt-0.5 size-4 shrink-0 text-[#5f8e10]" /><span><span className="block font-medium text-[#244968]">Court hours</span>{BUSINESS.hours}</span></p>
+          <p className="flex items-start gap-2"><MapPin className="mt-0.5 size-4 shrink-0 text-[#5f8e10]" /><span><span className="block font-medium text-[#244968]">Location</span>{BUSINESS.location}</span></p>
+          <p className="flex items-start gap-2"><Phone className="mt-0.5 size-4 shrink-0 text-[#5f8e10]" /><span><span className="block font-medium text-[#244968]">Contact</span><a href={`tel:${BUSINESS.contactNo}`} className="hover:underline">{BUSINESS.contactNo}</a></span></p>
+          <p className="flex items-start gap-2"><CalendarDays className="mt-0.5 size-4 shrink-0 text-[#5f8e10]" /><span><span className="block font-medium text-[#244968]">Booking</span>One-hour reservations with owner approval</span></p>
         </div>
       </section>
 

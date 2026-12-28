@@ -42,6 +42,7 @@ import {
 import { Toaster } from "@/components/ui/sonner";
 import type { AdminReservation, ReservationStatus } from "@/lib/admin-reservations";
 import { courtName, formatBookingDate, formatTime, todayIso } from "@/lib/reservations";
+import { BUSINESS } from "@/lib/business";
 
 type AdminDashboardProps = {
   adminName: string;
@@ -131,15 +132,15 @@ export function AdminDashboard({ adminName, adminEmail, signOutPath }: AdminDash
     <main className="min-h-screen bg-[#f6f9fd] text-foreground">
       <header className="border-b border-white/10 bg-[#0b356b] text-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
-          <Link href="/" className="flex items-center gap-3" aria-label="Paddle Bay customer booking">
+          <Link href="/" className="flex items-center gap-3" aria-label={`${BUSINESS.name} customer booking`}>
             <img
               src="/paddle-bay-logo.png"
-              alt="Paddle Bay Pickleball Court logo"
+              alt={`${BUSINESS.name} logo`}
               width={56}
               height={56}
               className="size-12 shrink-0 rounded-full bg-white object-contain sm:size-14"
             />
-            <div><p className="font-semibold">Paddle Bay</p><p className="text-xs text-white/60">Admin dashboard</p></div>
+            <div><p className="font-semibold">{BUSINESS.name}</p><p className="text-xs text-white/60">Admin dashboard</p></div>
           </Link>
           <div className="flex items-center gap-2">
             <Link href="/" className="hidden items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white sm:flex"><ArrowLeft className="size-4" />Customer booking</Link>

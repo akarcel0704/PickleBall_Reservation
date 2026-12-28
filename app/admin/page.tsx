@@ -4,6 +4,7 @@ import {
   usesCloudflareAccess,
 } from "@/app/admin-auth";
 import { isAuthorizedAdmin } from "@/app/admin-authorization";
+import { BUSINESS } from "@/lib/business";
 import Link from "next/link";
 import { AdminDashboard } from "./admin-dashboard";
 
@@ -43,7 +44,7 @@ function AdminAccessDenied({
       <section className="w-full max-w-md rounded-2xl border border-border bg-white p-7 text-center shadow-[0_18px_60px_rgba(11,53,107,0.11)] sm:p-9">
         <img
           src="/paddle-bay-logo.png"
-          alt="Paddle Bay Pickleball Court logo"
+          alt={`${BUSINESS.name} logo`}
           width={72}
           height={72}
           className="mx-auto size-18 rounded-full bg-white object-contain"
@@ -52,8 +53,8 @@ function AdminAccessDenied({
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">This account is not authorized</h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">
           {accessConfigured
-            ? "Cloudflare Access did not provide an authorized administrator identity. Sign in with the designated Paddle Bay administrator account."
-            : "Sign in with the designated Paddle Bay administrator account to open the reservation dashboard."}
+            ? `Cloudflare Access did not provide an authorized administrator identity. Sign in with the designated ${BUSINESS.name} administrator account.`
+            : `Sign in with the designated ${BUSINESS.name} administrator account to open the reservation dashboard.`}
         </p>
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
           <Link href="/" className="rounded-lg border border-border px-4 py-2.5 text-sm font-medium hover:bg-[#f6f9fd]">Customer booking</Link>
