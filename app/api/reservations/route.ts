@@ -1,5 +1,11 @@
 import { getD1 } from "@/db";
-import { COURTS, TIME_SLOTS, type BookingDetails } from "@/lib/reservations";
+import {
+  COURTS,
+  TIME_SLOTS,
+  type BatchBookingDetails,
+  type BookingDetails,
+  type ReservationSelection,
+} from "@/lib/reservations";
 
 const courtIds = new Set(COURTS.map((court) => court.id));
 const validTimes = new Set(TIME_SLOTS);
@@ -44,21 +50,34 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const payload = (await request.json()) as Partial<BookingDetails>;
+    const payload = (await request.json()) as Partial<BookingDetails> &
+      Partial<Pick<BatchBookingDetails, "selections">>;
     const guestName = payload.guestName?.trim() ?? "";
     const email = payload.email?.trim().toLowerCase() ?? "";
     const phone = payload.phone?.trim() ?? "";
     const playerCount = Number(payload.playerCount);
     const today = new Date().toISOString().slice(0, 10);
+    const selections: ReservationSelection[] = Array.isArray(payload.selections)
+      ? payload.selections.map((selection) => ({
+          courtId: selection.courtId,
+          startTime: selection.startTime,
+        }))
+      : payload.courtId && payload.startTime
+        ? [{ courtId: payload.courtId, startTime: payload.startTime }]
+        : [];
+    const uniqueSelectionKeys = new Set(
+      selections.map((selection) => `${selection.courtId}-${selection.startTime}`),
+    );
 
     if (
-      !payload.courtId ||
-      !courtIds.has(payload.courtId) ||
       !payload.bookingDate ||
       !isIsoDate(payload.bookingDate) ||
       payload.bookingDate < today ||
-      !payload.startTime ||
-      !validTimes.has(payload.startTime) ||
+      selections.length === 0 ||
+      uniqueSelectionKeys.size !== selections.length ||
+      selections.some(
+        (selection) => !courtIds.has(selection.courtId) || !validTimes.has(selection.startTime),
+      ) ||
       guestName.length < 2 ||
       !/^\S+@\S+\.\S+$/.test(email) ||
       phone.length < 7 ||
@@ -73,37 +92,43 @@ export async function POST(request: Request) {
     }
 
     const confirmationCode = `PB-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-    await getD1()
-      .prepare(
-        `INSERT INTO reservations
-          (confirmation_code, court_id, booking_date, start_time, guest_name, email, phone, player_count, status, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
-      )
-      .bind(
-        confirmationCode,
-        payload.courtId,
-        payload.bookingDate,
-        payload.startTime,
-        guestName,
-        email,
-        phone,
-        playerCount,
-        Date.now(),
-      )
-      .run();
+    const database = getD1();
+    const statements = selections.map((selection) =>
+      database
+        .prepare(
+          `INSERT INTO reservations
+            (confirmation_code, court_id, booking_date, start_time, guest_name, email, phone, player_count, status, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+        )
+        .bind(
+          confirmationCode,
+          selection.courtId,
+          payload.bookingDate,
+          selection.startTime,
+          guestName,
+          email,
+          phone,
+          playerCount,
+          Date.now(),
+        ),
+    );
+    await database.batch(statements);
+
+    const firstSelection = selections[0];
 
     return Response.json(
       {
         reservation: {
           confirmationCode,
-          courtId: payload.courtId,
+          courtId: firstSelection.courtId,
           bookingDate: payload.bookingDate,
-          startTime: payload.startTime,
+          startTime: firstSelection.startTime,
           guestName,
           email,
           phone,
           playerCount,
           status: "pending",
+          selections,
         },
       },
       { status: 201 },

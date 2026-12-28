@@ -4,6 +4,9 @@ export const COURTS = [
   { id: "court-3", name: "Court 3", surface: "Championship blue" },
 ] as const;
 
+// The booking screen uses the hourly rate shown in the supplied design reference.
+export const HOURLY_RATE = 150;
+
 const OPENING_HOUR = 8;
 const CLOSING_HOUR = 2;
 const SLOT_COUNT = (CLOSING_HOUR - OPENING_HOUR + 24) % 24;
@@ -20,6 +23,8 @@ export type ReservedSlot = {
   startTime: string;
 };
 
+export type ReservationSelection = ReservedSlot;
+
 export type BookingDetails = {
   courtId: CourtId;
   bookingDate: string;
@@ -30,9 +35,14 @@ export type BookingDetails = {
   playerCount: number;
 };
 
+export type BatchBookingDetails = Omit<BookingDetails, "courtId" | "startTime"> & {
+  selections: ReservationSelection[];
+};
+
 export type BookingRequestReceipt = BookingDetails & {
   confirmationCode: string;
   status: "pending";
+  selections: ReservationSelection[];
 };
 
 export function todayIso() {
