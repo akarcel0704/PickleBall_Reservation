@@ -1,6 +1,7 @@
 export const COURTS = [
   { id: "court-1", name: "Court 1", surface: "Championship blue" },
   { id: "court-2", name: "Court 2", surface: "Championship blue" },
+  { id: "court-3", name: "Court 3", surface: "Championship blue" },
 ] as const;
 
 const OPENING_HOUR = 8;
@@ -56,6 +57,12 @@ export function formatTime(value: string) {
     hour: "numeric",
     minute: "2-digit",
   }).format(new Date(2026, 0, 1, hour, minute));
+}
+
+export function formatTimeRange(value: string) {
+  const [hour, minute] = value.split(":").map(Number);
+  const nextHour = `${String((hour + 1) % 24).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  return `${formatTime(value)} – ${formatTime(nextHour)}`;
 }
 
 export function courtName(courtId: CourtId) {

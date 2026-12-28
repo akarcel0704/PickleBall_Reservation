@@ -41,7 +41,7 @@ import {
 } from "@/components/ui/table";
 import { Toaster } from "@/components/ui/sonner";
 import type { AdminReservation, ReservationStatus } from "@/lib/admin-reservations";
-import { courtName, formatBookingDate, formatTime, todayIso } from "@/lib/reservations";
+import { COURTS, courtName, formatBookingDate, formatTime, todayIso } from "@/lib/reservations";
 import { BUSINESS } from "@/lib/business";
 
 type AdminDashboardProps = {
@@ -166,7 +166,7 @@ export function AdminDashboard({ adminName, adminEmail, signOutPath }: AdminDash
           <StatCard icon={Hourglass} label="Pending approval" value={stats.pending} />
           <StatCard icon={CalendarDays} label="Confirmed bookings" value={stats.bookings} />
           <StatCard icon={Users} label="Expected players" value={stats.players} />
-          <StatCard icon={Clock3} label="Courts in use" value={`${stats.courts} / 2`} />
+          <StatCard icon={Clock3} label="Courts in use" value={`${stats.courts} / ${COURTS.length}`} />
         </section>
 
         <section className="overflow-hidden rounded-2xl border border-border bg-white shadow-[0_14px_45px_rgba(11,31,42,0.06)]" aria-labelledby="schedule-heading">

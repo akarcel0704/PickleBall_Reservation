@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { BUSINESS } from "@/lib/business";
+import { COURTS } from "@/lib/reservations";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: `${BUSINESS.name} | Pickleball Court Reservations`,
-  description: `Reserve one of ${BUSINESS.name}'s two pickleball courts online.`,
+  description: `Reserve one of ${BUSINESS.name}'s ${COURTS.length} pickleball courts online.`,
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",

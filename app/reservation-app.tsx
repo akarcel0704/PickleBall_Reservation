@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CalendarDays,
   Check,
+  ChevronLeft,
   ChevronRight,
   Clock3,
   MapPin,
@@ -11,7 +12,6 @@ import {
   RefreshCw,
   Settings,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,7 @@ import {
   courtName,
   formatBookingDate,
   formatTime,
+  formatTimeRange,
   todayIso,
   type BookingDetails,
   type BookingRequestReceipt,
@@ -75,8 +76,28 @@ async function readResponse<T>(response: Response): Promise<T> {
   return body;
 }
 
+function addDays(value: string, amount: number) {
+  const date = new Date(`${value}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + amount);
+  return date.toISOString().slice(0, 10);
+}
+
+function formatDayName(value: string) {
+  return new Intl.DateTimeFormat("en-PH", { weekday: "short", timeZone: "UTC" })
+    .format(new Date(`${value}T00:00:00Z`))
+    .toUpperCase();
+}
+
+function formatMonthRange(start: string, end: string) {
+  const formatter = new Intl.DateTimeFormat("en-PH", { month: "short", year: "numeric", timeZone: "UTC" });
+  const first = formatter.format(new Date(`${start}T00:00:00Z`));
+  const last = formatter.format(new Date(`${end}T00:00:00Z`));
+  return first === last ? first.toUpperCase() : `${first} – ${last}`.toUpperCase();
+}
+
 export function ReservationApp() {
   const [date, setDate] = useState(todayIso);
+  const [calendarStart, setCalendarStart] = useState(todayIso);
   const [reserved, setReserved] = useState<ReservedSlot[]>([]);
   const [selected, setSelected] = useState<SelectedSlot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -119,6 +140,12 @@ export function ReservationApp() {
     () => new Set(reserved.map((slot) => `${slot.courtId}-${slot.startTime}`)),
     [reserved],
   );
+
+  const calendarDates = useMemo(
+    () => Array.from({ length: 14 }, (_, index) => addDays(calendarStart, index)),
+    [calendarStart],
+  );
+  const monthRange = formatMonthRange(calendarDates[0], calendarDates[calendarDates.length - 1]);
 
   const createReservation = useCallback(
     async (details: BookingDetails) => {
@@ -235,147 +262,104 @@ export function ReservationApp() {
   }
 
   return (
-    <main className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-border bg-[#0b356b] text-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
+    <main className="min-h-screen bg-[#f4f1ed] text-[#2b111d]">
+      <header className="border-b border-[#e7dfe0] bg-white">
+        <div className="mx-auto flex max-w-[1480px] items-center justify-between px-5 py-4 sm:px-8">
           <div className="flex items-center gap-3">
-            <img
-              src="/paddle-bay-logo.png"
-              alt={`${BUSINESS.name} logo`}
-              width={64}
-              height={64}
-              className="size-14 shrink-0 rounded-full bg-white object-contain sm:size-16"
-            />
-            <div>
-              <p className="text-base font-semibold tracking-tight">{BUSINESS.name}</p>
-              <p className="text-xs text-white/60">Pickleball reservations</p>
-            </div>
+            <img src="/paddle-bay-logo.png" alt={`${BUSINESS.name} logo`} width={52} height={52} className="size-12 rounded-full border border-[#e5dfe0] object-contain" />
+            <div><p className="text-base font-bold tracking-tight">{BUSINESS.name}</p><p className="text-xs text-[#7d5a68]">Pickleball reservations</p></div>
           </div>
-          <div className="hidden items-center gap-4 text-sm text-white/70 sm:flex">
-            <span className="flex items-center gap-2"><Clock3 className="size-4 text-[#86c51a]" />{BUSINESS.hours}</span>
-            <a href="/admin" className="flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 hover:bg-white/10 hover:text-white"><Settings className="size-4" />Admin</a>
+          <div className="hidden items-center gap-4 text-sm text-[#6c4a58] sm:flex">
+            <span className="flex items-center gap-2"><Clock3 className="size-4 text-[#006d70]" />{BUSINESS.hours}</span>
+            <a href="/admin" className="flex items-center gap-2 rounded-lg border border-[#dfd2d5] px-3 py-2 hover:bg-[#f8f4f3]"><Settings className="size-4" />Admin</a>
           </div>
         </div>
       </header>
 
-      <section className="relative overflow-hidden border-b border-border bg-[#0b356b] text-white">
-        <div className="court-lines absolute inset-0 opacity-25" aria-hidden="true" />
-        <div className="relative mx-auto grid max-w-7xl gap-8 px-5 py-10 sm:px-8 lg:grid-cols-[1fr_auto] lg:items-end lg:py-14">
-          <div className="max-w-2xl">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm text-white/80">
-              <Sparkles className="size-4 text-[#86c51a]" /> Owner-approved reservations
+      <div className="mx-auto max-w-[1480px] px-3 py-4 sm:px-6 sm:py-7">
+        <section className="overflow-hidden rounded-[28px] border border-[#e4dcdd] bg-white shadow-[0_20px_70px_rgba(72,37,49,0.08)]">
+          <div className="flex flex-col gap-5 border-b border-[#eadfe0] px-5 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+            <div className="flex items-center gap-3">
+              <button type="button" aria-label="Previous dates" onClick={() => setCalendarStart((value) => addDays(value, -7))} className="grid size-12 place-items-center rounded-2xl border border-[#e6dcde] text-[#7e5261] hover:bg-[#f8f3f2]"><ChevronLeft className="size-5" /></button>
+              <div><p className="text-2xl font-bold tracking-tight">{date === todayIso() ? "Today" : "Selected day"}</p><p className="mt-1 text-sm text-[#6c4a58]">{formatBookingDate(date)}</p></div>
             </div>
-            <h1 className="max-w-xl text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">Your next match starts here.</h1>
-            <p className="mt-4 max-w-xl text-base leading-7 text-white/68 sm:text-lg">Choose a court and an open one-hour time. No account required.</p>
-          </div>
-          <div className="flex gap-7 border-l border-white/15 pl-6 text-sm">
-            <div><span className="block text-2xl font-semibold text-[#86c51a]">2</span><span className="text-white/60">courts</span></div>
-            <div><span className="block text-2xl font-semibold text-[#86c51a]">{TIME_SLOTS.length}</span><span className="text-white/60">daily slots</span></div>
-          </div>
-        </div>
-      </section>
-
-      <div className="mx-auto grid max-w-7xl gap-8 px-5 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:py-10">
-        <section aria-labelledby="availability-heading">
-          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="mb-1 text-sm font-medium text-[#496784]">Step 1 of 2</p>
-              <h2 id="availability-heading" className="text-2xl font-semibold tracking-tight">Choose your court time</h2>
-            </div>
-            <div className="w-full sm:w-52">
-              <Label htmlFor="booking-date" className="mb-2 text-[#365b80]">Reservation date</Label>
-              <Input id="booking-date" type="date" min={todayIso()} value={date} onChange={(event) => { setDate(event.target.value); setSelected(null); }} className="h-11 bg-card" />
+            <div className="flex items-center gap-3">
+              <Label htmlFor="booking-date" className="sr-only">Jump to date</Label>
+              <Input id="booking-date" type="date" min={todayIso()} value={date} onChange={(event) => { setDate(event.target.value); setCalendarStart(event.target.value); setSelected(null); }} className="h-12 w-40 border-[#9bc5c9] bg-[#e4f1f2] font-semibold text-[#164d58]" />
+              <button type="button" aria-label="Next dates" onClick={() => setCalendarStart((value) => addDays(value, 7))} className="grid size-12 place-items-center rounded-2xl border border-[#e6dcde] text-[#7e5261] hover:bg-[#f8f3f2]"><ChevronRight className="size-5" /></button>
             </div>
           </div>
 
-          <div className="mb-4 flex items-center justify-between">
-            <p className="text-sm font-medium text-[#365b80]">{formatBookingDate(date)}</p>
-            <div className="flex items-center gap-4 text-xs text-muted-foreground">
-              <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#86c51a] ring-1 ring-[#6c9f13]" />Available</span>
-              <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#dce4e8]" />Reserved</span>
+          <div className="border-b border-[#eadfe0] px-5 py-5 sm:px-8">
+            <p className="mb-4 text-sm font-bold tracking-[0.18em] text-[#6f4352]">{monthRange}</p>
+            <div className="grid grid-cols-7 gap-2 sm:grid-cols-[repeat(14,minmax(0,1fr))]">
+              {calendarDates.map((calendarDate) => {
+                const isSelected = calendarDate === date;
+                return <button key={calendarDate} type="button" onClick={() => { setDate(calendarDate); setSelected(null); }} className={`rounded-2xl border px-1 py-2 text-center transition ${isSelected ? "border-[#006d70] bg-[#006d70] text-white shadow-[0_8px_18px_rgba(0,109,112,0.2)]" : "border-[#e4d9db] bg-white text-[#6f4352] hover:border-[#9bc5c9] hover:bg-[#f2f8f8]"}`}><span className="block text-[10px] font-semibold tracking-wide">{formatDayName(calendarDate)}</span><span className="mt-1 block text-lg font-bold">{new Date(`${calendarDate}T00:00:00Z`).getUTCDate()}</span></button>;
+              })}
             </div>
           </div>
 
-          {loadError ? (
-            <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800" role="alert">
-              <p>{loadError}</p>
-              <Button variant="outline" size="sm" className="mt-3" onClick={() => void refreshAvailability(date)}><RefreshCw />Try again</Button>
-            </div>
-          ) : (
-            <div className="grid gap-4 md:grid-cols-2" aria-busy={loading}>
-              {COURTS.map((court) => (
-                <article key={court.id} className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_12px_40px_rgba(11,53,107,0.07)]">
-                  <div className="border-b border-border bg-[#f1f6fc] px-4 py-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <div><h3 className="font-semibold">{court.name}</h3><p className="mt-0.5 text-xs text-muted-foreground">{court.surface}</p></div>
-                      <span className="rounded-full bg-[#0b356b] px-2.5 py-1 text-xs font-medium text-white">1 hr</span>
-                    </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-[#eadfe0] px-5 py-4 text-xs text-[#6f4352] sm:px-8">
+            <span className="font-medium text-[#4e2d3a]">Tap an open slot below to book</span>
+            <span className="flex items-center gap-2"><span className="size-3 rounded border border-[#a9cda9] bg-[#cde2c9]" />Open</span>
+            <span className="flex items-center gap-2"><span className="size-3 rounded border border-[#d8d9df] bg-[#e6e7eb]" />Booked</span>
+            <span className="flex items-center gap-2"><span className="size-3 rounded border border-[#006d70] bg-[#006d70]" />Selected</span>
+          </div>
+
+          <div className="grid lg:grid-cols-[minmax(0,1fr)_370px]">
+            <section aria-labelledby="availability-heading" className="min-w-0 px-5 py-6 sm:px-8">
+              <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                <div><p className="mb-1 text-sm font-medium text-[#8b5d6b]">{COURTS.length} courts · {TIME_SLOTS.length} hours each day</p><h1 id="availability-heading" className="text-2xl font-bold tracking-tight">Available hours</h1></div>
+                <p className="text-sm text-[#8b5d6b]">Open {BUSINESS.hours.toLowerCase()}</p>
+              </div>
+
+              {loadError ? (
+                <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800" role="alert"><p>{loadError}</p><Button variant="outline" size="sm" className="mt-3" onClick={() => void refreshAvailability(date)}><RefreshCw />Try again</Button></div>
+              ) : (
+                <div className="overflow-x-auto" aria-busy={loading}>
+                  <div className="min-w-[760px] space-y-2">
+                    <div className="grid grid-cols-[112px_repeat(3,minmax(0,1fr))] gap-2 px-1 text-center text-sm font-bold text-[#4e2d3a]"><div /><div>Court 1</div><div>Court 2</div><div>Court 3</div></div>
+                    {TIME_SLOTS.map((time) => (
+                      <div key={time} className="grid grid-cols-[112px_repeat(3,minmax(0,1fr))] items-center gap-2">
+                        <div className="pr-2 text-right text-xs font-semibold leading-4 text-[#7d5261]">{formatTimeRange(time)}</div>
+                        {COURTS.map((court) => {
+                          const key = `${court.id}-${time}`;
+                          const isReserved = reservedKeys.has(key);
+                          const isSelected = selected?.courtId === court.id && selected.startTime === time;
+                          return <button key={court.id} type="button" disabled={isReserved || loading} aria-pressed={isSelected} aria-label={`${court.name}, ${formatTimeRange(time)}, ${isReserved ? "booked" : isSelected ? "selected" : "open"}`} onClick={() => setSelected({ courtId: court.id, startTime: time })} className={`min-h-12 rounded-xl border px-2 py-2 text-xs font-bold tracking-wide transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006d70] focus-visible:ring-offset-2 ${isSelected ? "border-[#006d70] bg-[#006d70] text-white shadow-[0_8px_18px_rgba(0,109,112,0.18)]" : isReserved ? "cursor-not-allowed border-[#d8d9df] bg-[#e6e7eb] text-[#9a9297]" : "border-[#b6d0b2] bg-[#cde2c9] text-[#236052] hover:border-[#006d70] hover:bg-[#b9d9c1]"}`}>{isSelected ? "SELECTED" : isReserved ? "BOOKED" : "OPEN"}</button>;
+                        })}
+                      </div>
+                    ))}
                   </div>
-                  <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 md:grid-cols-2 xl:grid-cols-3">
-                    {TIME_SLOTS.map((time) => {
-                      const key = `${court.id}-${time}`;
-                      const isReserved = reservedKeys.has(key);
-                      const isSelected = selected?.courtId === court.id && selected.startTime === time;
-                      return (
-                        <button
-                          key={time}
-                          type="button"
-                          disabled={isReserved || loading}
-                          aria-pressed={isSelected}
-                          onClick={() => setSelected({ courtId: court.id, startTime: time })}
-                          className="min-h-12 rounded-xl border px-2 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5d91c8] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:border-transparent disabled:bg-[#edf3fa] disabled:text-[#94a3aa] aria-pressed:border-[#0b356b] aria-pressed:bg-[#0b356b] aria-pressed:text-white enabled:border-[#c5d3e2] enabled:bg-white enabled:hover:border-[#86c51a] enabled:hover:bg-[#f4fae8]"
-                        >
-                          {formatTime(time)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
+                </div>
+              )}
+            </section>
+
+            <aside className="border-t border-[#eadfe0] bg-[#fffdfc] p-5 sm:p-7 lg:border-l lg:border-t-0">
+              <form onSubmit={submit}>
+                <p className="mb-1 text-sm font-medium text-[#8b5d6b]">Reservation details</p><h2 className="text-2xl font-bold tracking-tight">Your booking</h2>
+                {selected ? <div className="my-5 rounded-2xl border border-[#a9d5d3] bg-[#edf8f7] p-4 text-[#164d58]"><div className="flex items-start justify-between gap-3"><div><p className="font-bold">{courtName(selected.courtId)}</p><p className="mt-1 text-sm">{formatBookingDate(date)}</p></div><Check className="size-5 text-[#006d70]" /></div><div className="mt-3 border-t border-[#c5e3e1] pt-3 text-sm font-semibold"><Clock3 className="mr-2 inline size-4" />{formatTimeRange(selected.startTime)}</div></div> : <div className="my-5 rounded-2xl border border-dashed border-[#d5c6ca] bg-[#faf7f6] p-5 text-center text-sm text-[#8b6a75]">Select an open court time to continue.</div>}
+                <fieldset disabled={!selected || submitting} className="space-y-4 disabled:opacity-55">
+                  <div><Label htmlFor="guest-name" className="mb-2">Full name</Label><Input id="guest-name" required autoComplete="name" value={guest.guestName} onChange={(event) => setGuest({ ...guest, guestName: event.target.value })} placeholder="Juan Dela Cruz" className="h-11" /></div>
+                  <div><Label htmlFor="email" className="mb-2">Email</Label><Input id="email" type="email" required autoComplete="email" value={guest.email} onChange={(event) => setGuest({ ...guest, email: event.target.value })} placeholder="juan@example.com" className="h-11" /></div>
+                  <div><Label htmlFor="phone" className="mb-2">Mobile number</Label><Input id="phone" type="tel" required autoComplete="tel" value={guest.phone} onChange={(event) => setGuest({ ...guest, phone: event.target.value })} placeholder="09XX XXX XXXX" className="h-11" /></div>
+                  <div><Label htmlFor="players" className="mb-2">Number of players</Label><Select value={guest.playerCount} onValueChange={(value) => setGuest({ ...guest, playerCount: value })}><SelectTrigger id="players" className="h-11 w-full"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5,6,7,8].map((count) => <SelectItem key={count} value={String(count)}>{count} player{count === 1 ? "" : "s"}</SelectItem>)}</SelectContent></Select></div>
+                  <Button type="submit" size="lg" className="mt-2 h-12 w-full bg-[#006d70] text-white hover:bg-[#00585b]">{submitting ? "Submitting…" : <>Request reservation <ChevronRight /></>}</Button>
+                </fieldset>
+                <div className="mt-5 flex items-start gap-3 border-t border-[#eadfe0] pt-5 text-xs leading-5 text-[#8b6a75]"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-[#006d70]" /><p>Your contact details are used only for this reservation and court updates.</p></div>
+              </form>
+            </aside>
+          </div>
         </section>
 
-        <aside className="lg:sticky lg:top-5 lg:self-start">
-          <form onSubmit={submit} className="rounded-2xl border border-border bg-card p-5 shadow-[0_16px_50px_rgba(11,53,107,0.09)] sm:p-6">
-            <p className="mb-1 text-sm font-medium text-[#496784]">Step 2 of 2</p>
-            <h2 className="text-xl font-semibold">Reservation details</h2>
-
-            {selected ? (
-              <div className="my-5 rounded-xl bg-[#f0f8df] p-4 text-[#304800]">
-                <div className="flex items-start justify-between gap-3">
-                  <div><p className="font-semibold">{courtName(selected.courtId)}</p><p className="mt-1 text-sm text-[#567027]">{formatBookingDate(date)}</p></div>
-                  <Check className="size-5 text-[#5f8e10]" />
-                </div>
-                <div className="mt-3 flex items-center gap-2 border-t border-[#d8e9b8] pt-3 text-sm font-medium"><Clock3 className="size-4" />{formatTime(selected.startTime)}–{formatTime(`${String(Number(selected.startTime.slice(0, 2)) + 1).padStart(2, "0")}:00`)}</div>
-              </div>
-            ) : (
-              <div className="my-5 rounded-xl border border-dashed border-[#b9c9ce] bg-[#f7f9f9] p-5 text-center text-sm text-muted-foreground">
-                Select an available court time to continue.
-              </div>
-            )}
-
-            <fieldset disabled={!selected || submitting} className="space-y-4 disabled:opacity-55">
-              <div><Label htmlFor="guest-name" className="mb-2">Full name</Label><Input id="guest-name" required autoComplete="name" value={guest.guestName} onChange={(event) => setGuest({ ...guest, guestName: event.target.value })} placeholder="Juan Dela Cruz" className="h-11" /></div>
-              <div><Label htmlFor="email" className="mb-2">Email</Label><Input id="email" type="email" required autoComplete="email" value={guest.email} onChange={(event) => setGuest({ ...guest, email: event.target.value })} placeholder="juan@example.com" className="h-11" /></div>
-              <div><Label htmlFor="phone" className="mb-2">Mobile number</Label><Input id="phone" type="tel" required autoComplete="tel" value={guest.phone} onChange={(event) => setGuest({ ...guest, phone: event.target.value })} placeholder="09XX XXX XXXX" className="h-11" /></div>
-              <div><Label htmlFor="players" className="mb-2">Number of players</Label><Select value={guest.playerCount} onValueChange={(value) => setGuest({ ...guest, playerCount: value })}><SelectTrigger id="players" className="h-11 w-full"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5,6,7,8].map((count) => <SelectItem key={count} value={String(count)}>{count} player{count === 1 ? "" : "s"}</SelectItem>)}</SelectContent></Select></div>
-              <Button type="submit" size="lg" className="mt-2 h-12 w-full bg-[#0b356b] text-white hover:bg-[#082a57]">{submitting ? "Submitting…" : <>Request reservation <ChevronRight /></>}</Button>
-            </fieldset>
-
-            <div className="mt-5 flex items-start gap-3 border-t border-border pt-5 text-xs leading-5 text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-[#496784]" /><p>Your contact details are used only for this reservation and court updates.</p></div>
-          </form>
-        </aside>
+        <section className="grid gap-5 px-2 py-6 text-sm text-[#6d4b58] sm:grid-cols-2 sm:px-4 lg:grid-cols-4">
+          <p className="flex items-start gap-2"><Clock3 className="mt-0.5 size-4 shrink-0 text-[#006d70]" /><span><span className="block font-semibold text-[#4e2d3a]">Court hours</span>{BUSINESS.hours}</span></p>
+          <p className="flex items-start gap-2"><MapPin className="mt-0.5 size-4 shrink-0 text-[#006d70]" /><span><span className="block font-semibold text-[#4e2d3a]">Location</span>{BUSINESS.location}</span></p>
+          <p className="flex items-start gap-2"><Phone className="mt-0.5 size-4 shrink-0 text-[#006d70]" /><span><span className="block font-semibold text-[#4e2d3a]">Contact</span><a href={`tel:${BUSINESS.contactNo}`} className="hover:underline">{BUSINESS.contactNo}</a></span></p>
+          <p className="flex items-start gap-2"><CalendarDays className="mt-0.5 size-4 shrink-0 text-[#006d70]" /><span><span className="block font-semibold text-[#4e2d3a]">Booking</span>One-hour reservations with owner approval</span></p>
+        </section>
       </div>
-
-      <section className="border-t border-border bg-[#edf3fa]">
-        <div className="mx-auto grid max-w-7xl gap-5 px-5 py-7 text-sm text-[#365b80] sm:grid-cols-2 sm:px-8 lg:grid-cols-4">
-          <p className="flex items-start gap-2"><Clock3 className="mt-0.5 size-4 shrink-0 text-[#5f8e10]" /><span><span className="block font-medium text-[#244968]">Court hours</span>{BUSINESS.hours}</span></p>
-          <p className="flex items-start gap-2"><MapPin className="mt-0.5 size-4 shrink-0 text-[#5f8e10]" /><span><span className="block font-medium text-[#244968]">Location</span>{BUSINESS.location}</span></p>
-          <p className="flex items-start gap-2"><Phone className="mt-0.5 size-4 shrink-0 text-[#5f8e10]" /><span><span className="block font-medium text-[#244968]">Contact</span><a href={`tel:${BUSINESS.contactNo}`} className="hover:underline">{BUSINESS.contactNo}</a></span></p>
-          <p className="flex items-start gap-2"><CalendarDays className="mt-0.5 size-4 shrink-0 text-[#5f8e10]" /><span><span className="block font-medium text-[#244968]">Booking</span>One-hour reservations with owner approval</span></p>
-        </div>
-      </section>
 
       <Dialog open={Boolean(confirmation)} onOpenChange={(open) => !open && setConfirmation(null)}>
         <DialogContent className="overflow-hidden p-0 sm:max-w-md">
