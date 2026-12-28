@@ -91,9 +91,15 @@ export async function POST(request: Request) {
       );
     }
 
-    const confirmationCode = `PB-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const requestGroupCode = `PB-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    // Each selected slot is stored as its own reservation row. The confirmation
+    // code has a unique index, so suffix each row while keeping a shared prefix
+    // that makes one multi-slot request easy to recognize in the admin view.
+    const confirmationCodes = selections.map(
+      (_, index) => `${requestGroupCode}-${String(index + 1).padStart(2, "0")}`,
+    );
     const database = getD1();
-    const statements = selections.map((selection) =>
+    const statements = selections.map((selection, index) =>
       database
         .prepare(
           `INSERT INTO reservations
@@ -101,7 +107,7 @@ export async function POST(request: Request) {
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
         )
         .bind(
-          confirmationCode,
+          confirmationCodes[index],
           selection.courtId,
           payload.bookingDate,
           selection.startTime,
@@ -119,7 +125,7 @@ export async function POST(request: Request) {
     return Response.json(
       {
         reservation: {
-          confirmationCode,
+          confirmationCode: confirmationCodes[0],
           courtId: firstSelection.courtId,
           bookingDate: payload.bookingDate,
           startTime: firstSelection.startTime,
