@@ -4,6 +4,7 @@ import { getD1 } from "@/db";
 import type { AdminReservation, ReservationStatus } from "@/lib/admin-reservations";
 import { expireUnpaidReservations } from "@/lib/reservation-expiration";
 import { notifyReservationStatus, type ReservationEmailDetails } from "@/lib/reservation-email";
+import type { ReservationSelection } from "@/lib/reservations";
 
 function isIsoDate(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
@@ -111,6 +112,18 @@ export async function PATCH(request: Request) {
       return Response.json({ error: "Payment proof is required before approval." }, { status: 409 });
     }
 
+    const selectionResult = await db
+      .prepare(
+        reservation.requestGroupCode
+          ? `SELECT court_id AS courtId, start_time AS startTime
+             FROM reservations
+             WHERE request_group_code = ?
+             ORDER BY start_time, court_id`
+          : "SELECT court_id AS courtId, start_time AS startTime FROM reservations WHERE id = ?",
+      )
+      .bind(reservation.requestGroupCode ?? id)
+      .all<ReservationSelection>();
+
     const result = await db
       .prepare(
         reservation.requestGroupCode
@@ -127,7 +140,9 @@ export async function PATCH(request: Request) {
     await notifyReservationStatus(
       {
         ...reservation,
-        selections: [{ courtId: reservation.courtId, startTime: reservation.startTime }],
+        selections: selectionResult.results.length
+          ? selectionResult.results
+          : [{ courtId: reservation.courtId, startTime: reservation.startTime }],
       },
       payload.status,
     );
