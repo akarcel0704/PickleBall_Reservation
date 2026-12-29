@@ -22,6 +22,7 @@ export type ReservationEmailDetails = {
 type ReservationStatus = "pending" | "confirmed" | "declined" | "cancelled";
 
 const BREVO_URL = "https://api.brevo.com/v3/smtp/email";
+const SENDER_NAME = "Paddle Bay";
 
 function escapeHtml(value: string) {
   return value.replace(
@@ -50,9 +51,10 @@ function htmlSlots(slots: string[]) {
 
 function parseSender(from: string) {
   const match = from.match(/^(.+?)\s*<([^>]+)>$/);
-  return match
-    ? { name: match[1].trim(), email: match[2].trim() }
-    : { email: from.trim() };
+  return {
+    name: SENDER_NAME,
+    email: match ? match[2].trim() : from.trim(),
+  };
 }
 
 async function sendEmail(to: string, subject: string, text: string, html: string) {
