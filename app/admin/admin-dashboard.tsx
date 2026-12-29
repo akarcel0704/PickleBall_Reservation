@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
   CalendarDays,
   CheckCircle2,
   CircleOff,
@@ -150,7 +149,6 @@ export function AdminDashboard({ adminName, adminEmail, signOutPath, view = "own
             <div><p className="font-semibold">{BUSINESS.name}</p><p className="text-xs text-white/60">Admin dashboard</p></div>
           </Link>
           <div className="flex items-center gap-2">
-            <Link href="/" className="hidden items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white sm:flex"><ArrowLeft className="size-4" />Customer booking</Link>
             <a href={signOutPath} target="_top" className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white"><LogOut className="size-4" />Sign out</a>
           </div>
         </div>
