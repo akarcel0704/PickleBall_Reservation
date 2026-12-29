@@ -1,10 +1,12 @@
 import { getD1 } from "@/db";
+import { notifyNewReservation } from "@/lib/reservation-email";
 import {
   COURTS,
   TIME_SLOTS,
   type BatchBookingDetails,
   type BookingDetails,
   type ReservationSelection,
+  type ReservedSlot,
 } from "@/lib/reservations";
 
 const courtIds = new Set(COURTS.map((court) => court.id));
@@ -34,13 +36,13 @@ export async function GET(request: Request) {
   try {
     const result = await getD1()
       .prepare(
-        `SELECT court_id AS courtId, start_time AS startTime
+        `SELECT court_id AS courtId, start_time AS startTime, status
          FROM reservations
          WHERE booking_date = ? AND status IN ('pending', 'confirmed')
          ORDER BY start_time, court_id`,
       )
       .bind(date)
-      .all<{ courtId: BookingDetails["courtId"]; startTime: string }>();
+      .all<ReservedSlot>();
 
     return Response.json({ reservations: result.results });
   } catch (error) {
@@ -121,24 +123,21 @@ export async function POST(request: Request) {
     await database.batch(statements);
 
     const firstSelection = selections[0];
+    const reservation = {
+      confirmationCode: confirmationCodes[0],
+      courtId: firstSelection.courtId,
+      bookingDate: payload.bookingDate,
+      startTime: firstSelection.startTime,
+      guestName,
+      email,
+      phone,
+      playerCount,
+      status: "pending" as const,
+      selections,
+    };
+    await notifyNewReservation(reservation);
 
-    return Response.json(
-      {
-        reservation: {
-          confirmationCode: confirmationCodes[0],
-          courtId: firstSelection.courtId,
-          bookingDate: payload.bookingDate,
-          startTime: firstSelection.startTime,
-          guestName,
-          email,
-          phone,
-          playerCount,
-          status: "pending",
-          selections,
-        },
-      },
-      { status: 201 },
-    );
+    return Response.json({ reservation }, { status: 201 });
   } catch (error) {
     const message = errorMessage(error);
     return Response.json(

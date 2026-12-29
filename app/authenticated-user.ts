@@ -3,4 +3,5 @@ export type AuthenticatedUser = {
   displayName: string;
   email: string;
   fullName: string | null;
+  role?: "owner" | "super-admin";
 };

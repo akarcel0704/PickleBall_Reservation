@@ -48,6 +48,7 @@ type AdminDashboardProps = {
   adminName: string;
   adminEmail: string;
   signOutPath: string;
+  view?: "owner" | "super-admin";
 };
 
 async function readResponse<T>(response: Response): Promise<T> {
@@ -56,7 +57,8 @@ async function readResponse<T>(response: Response): Promise<T> {
   return body;
 }
 
-export function AdminDashboard({ adminName, adminEmail, signOutPath }: AdminDashboardProps) {
+export function AdminDashboard({ adminName, adminEmail, signOutPath, view = "owner" }: AdminDashboardProps) {
+  const isSuperAdminView = view === "super-admin";
   const [date, setDate] = useState(todayIso);
   const [reservations, setReservations] = useState<AdminReservation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,7 +70,7 @@ export function AdminDashboard({ adminName, adminEmail, signOutPath }: AdminDash
     setLoadError(null);
     try {
       const data = await readResponse<{ reservations: AdminReservation[] }>(
-        await fetch(`/api/admin/reservations?date=${encodeURIComponent(bookingDate)}`, { cache: "no-store" }),
+        await fetch(`${isSuperAdminView ? "/api/admin/super-admin/reservations" : "/api/admin/reservations"}?date=${encodeURIComponent(bookingDate)}`, { cache: "no-store" }),
       );
       setReservations(data.reservations);
     } catch (error) {
@@ -76,7 +78,7 @@ export function AdminDashboard({ adminName, adminEmail, signOutPath }: AdminDash
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isSuperAdminView]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => void loadReservations(date), 0);
@@ -91,14 +93,19 @@ export function AdminDashboard({ adminName, adminEmail, signOutPath }: AdminDash
     () => reservations.filter((reservation) => reservation.status === "pending"),
     [reservations],
   );
+  const cancelled = useMemo(
+    () => reservations.filter((reservation) => reservation.status === "cancelled"),
+    [reservations],
+  );
   const stats = useMemo(
     () => ({
       bookings: confirmed.length,
       pending: pending.length,
+      cancelled: cancelled.length,
       players: confirmed.reduce((total, reservation) => total + reservation.playerCount, 0),
       courts: new Set(confirmed.map((reservation) => reservation.courtId)).size,
     }),
-    [confirmed, pending],
+    [confirmed, pending, cancelled],
   );
 
   async function updateStatus(id: number, status: ReservationStatus) {
@@ -143,6 +150,8 @@ export function AdminDashboard({ adminName, adminEmail, signOutPath }: AdminDash
             <div><p className="font-semibold">{BUSINESS.name}</p><p className="text-xs text-white/60">Admin dashboard</p></div>
           </Link>
           <div className="flex items-center gap-2">
+            {!isSuperAdminView && <Link href="/admin/super-admin" className="hidden rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white sm:block">Super admin</Link>}
+            <Link href={isSuperAdminView ? "/admin" : "/admin/super-admin"} className="hidden items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white sm:flex"><ArrowLeft className="size-4" />{isSuperAdminView ? "Owner dashboard" : "Super admin"}</Link>
             <Link href="/" className="hidden items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white sm:flex"><ArrowLeft className="size-4" />Customer booking</Link>
             <a href={signOutPath} target="_top" className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white"><LogOut className="size-4" />Sign out</a>
           </div>
@@ -152,9 +161,10 @@ export function AdminDashboard({ adminName, adminEmail, signOutPath }: AdminDash
       <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:py-10">
         <div className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[#f0f8df] px-3 py-1.5 text-sm font-medium text-[#405f00]"><ShieldCheck className="size-4" />Owner access</div>
-            <h1 className="text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">Reservation control</h1>
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[#f0f8df] px-3 py-1.5 text-sm font-medium text-[#405f00]"><ShieldCheck className="size-4" />{isSuperAdminView ? "Super admin access" : "Owner access"}</div>
+            <h1 className="text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">{isSuperAdminView ? "Booking history" : "Reservation control"}</h1>
             <p className="mt-2 text-base text-muted-foreground">Signed in as {adminName === adminEmail ? adminEmail : `${adminName} · ${adminEmail}`}</p>
+            {isSuperAdminView && <p className="mt-1 text-sm text-muted-foreground">Confirmed and cancelled bookings only. This page is read-only.</p>}
           </div>
           <div className="w-full rounded-2xl border border-border bg-white p-4 shadow-sm sm:w-64">
             <Label htmlFor="admin-date" className="mb-2 text-[#365b80]">Schedule date</Label>
@@ -163,15 +173,12 @@ export function AdminDashboard({ adminName, adminEmail, signOutPath }: AdminDash
         </div>
 
         <section className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Daily reservation totals">
-          <StatCard icon={Hourglass} label="Pending approval" value={stats.pending} />
-          <StatCard icon={CalendarDays} label="Confirmed bookings" value={stats.bookings} />
-          <StatCard icon={Users} label="Expected players" value={stats.players} />
-          <StatCard icon={Clock3} label="Courts in use" value={`${stats.courts} / ${COURTS.length}`} />
+          {isSuperAdminView ? <><StatCard icon={CalendarDays} label="Confirmed" value={stats.bookings} /><StatCard icon={CircleOff} label="Cancelled" value={stats.cancelled} /><StatCard icon={Users} label="Confirmed players" value={stats.players} /><StatCard icon={Clock3} label="Courts booked" value={`${stats.courts} / ${COURTS.length}`} /></> : <><StatCard icon={Hourglass} label="Pending approval" value={stats.pending} /><StatCard icon={CalendarDays} label="Confirmed bookings" value={stats.bookings} /><StatCard icon={Users} label="Expected players" value={stats.players} /><StatCard icon={Clock3} label="Courts in use" value={`${stats.courts} / ${COURTS.length}`} /></>}
         </section>
 
         <section className="overflow-hidden rounded-2xl border border-border bg-white shadow-[0_14px_45px_rgba(11,31,42,0.06)]" aria-labelledby="schedule-heading">
           <div className="flex flex-col gap-3 border-b border-border px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <div><h2 id="schedule-heading" className="text-xl font-semibold">{formatBookingDate(date)}</h2><p className="mt-1 text-sm text-muted-foreground">{reservations.length} reservation{reservations.length === 1 ? "" : "s"} recorded</p></div>
+            <div><h2 id="schedule-heading" className="text-xl font-semibold">{formatBookingDate(date)}</h2><p className="mt-1 text-sm text-muted-foreground">{reservations.length} {isSuperAdminView ? "booking" : "reservation"}{reservations.length === 1 ? "" : "s"} {isSuperAdminView ? "shown" : "recorded"}</p></div>
             <Button variant="outline" size="sm" onClick={() => void loadReservations(date)} disabled={loading}><RefreshCw className={loading ? "animate-spin" : ""} />Refresh</Button>
           </div>
 
@@ -180,10 +187,10 @@ export function AdminDashboard({ adminName, adminEmail, signOutPath }: AdminDash
           ) : loadError ? (
             <div className="p-8 text-center"><p className="text-sm text-red-700">{loadError}</p><Button className="mt-4" variant="outline" onClick={() => void loadReservations(date)}>Try again</Button></div>
           ) : reservations.length === 0 ? (
-            <div className="px-6 py-16 text-center"><CalendarDays className="mx-auto size-9 text-[#9aacb4]" /><h3 className="mt-4 font-semibold">No reservations for this date</h3><p className="mt-1 text-sm text-muted-foreground">New customer bookings will appear here automatically.</p></div>
+            <div className="px-6 py-16 text-center"><CalendarDays className="mx-auto size-9 text-[#9aacb4]" /><h3 className="mt-4 font-semibold">{isSuperAdminView ? "No confirmed or cancelled bookings" : "No reservations for this date"}</h3><p className="mt-1 text-sm text-muted-foreground">{isSuperAdminView ? "Choose another date to view booking history." : "New customer bookings will appear here automatically."}</p></div>
           ) : (
             <Table>
-              <TableHeader><TableRow className="bg-[#f6f9fd]"><TableHead className="pl-6">Time</TableHead><TableHead>Court</TableHead><TableHead>Guest</TableHead><TableHead>Players</TableHead><TableHead>Request code</TableHead><TableHead>Status</TableHead><TableHead className="pr-6 text-right">Action</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow className="bg-[#f6f9fd]"><TableHead className="pl-6">Time</TableHead><TableHead>Court</TableHead><TableHead>Guest</TableHead><TableHead>Players</TableHead><TableHead>Request code</TableHead><TableHead>Status</TableHead>{!isSuperAdminView && <TableHead className="pr-6 text-right">Action</TableHead>}</TableRow></TableHeader>
               <TableBody>
                 {reservations.map((reservation) => (
                   <TableRow key={reservation.id} className={["declined", "cancelled"].includes(reservation.status) ? "bg-[#fafafa] text-muted-foreground" : ""}>
@@ -193,7 +200,7 @@ export function AdminDashboard({ adminName, adminEmail, signOutPath }: AdminDash
                     <TableCell>{reservation.playerCount}</TableCell>
                     <TableCell className="font-mono text-xs">{reservation.confirmationCode}</TableCell>
                     <TableCell><ReservationStatusBadge status={reservation.status} /></TableCell>
-                    <TableCell className="pr-6 text-right">
+                    {!isSuperAdminView && <TableCell className="pr-6 text-right">
                       {reservation.status === "pending" ? (
                         <div className="flex justify-end gap-2">
                           <Button size="sm" className="bg-[#5f8e10] text-white hover:bg-[#4d740d]" disabled={updatingId === reservation.id} onClick={() => void updateStatus(reservation.id, "confirmed")}>Approve</Button>
@@ -216,7 +223,7 @@ export function AdminDashboard({ adminName, adminEmail, signOutPath }: AdminDash
                       ) : (
                         <Button variant="outline" size="sm" disabled={updatingId === reservation.id} onClick={() => void updateStatus(reservation.id, "confirmed")}>{reservation.status === "declined" ? "Approve" : "Restore"}</Button>
                       )}
-                    </TableCell>
+                    </TableCell>}
                   </TableRow>
                 ))}
               </TableBody>

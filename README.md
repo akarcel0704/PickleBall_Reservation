@@ -131,11 +131,17 @@ The direct build writes the production D1 binding into the generated
 `drizzle/` through Wrangler's migration tracking before deploying the Worker,
 so tables and indexes must not be created manually.
 
-The customer booking routes remain public. Protect `/admin*` and
-`/api/admin*` with Cloudflare Access, then configure these Worker runtime
-secrets in the Cloudflare dashboard:
+The customer booking routes remain public. The owner and super-admin dashboards
+use the application's username/password sign-in at `/admin/login`. Configure
+these Worker runtime secrets in the Cloudflare dashboard or with Wrangler:
 
 - `ADMIN_EMAIL`: the only administrator email allowed by the application
+- `OWNER_EMAIL`: the email address that receives new reservation requests (falls back to `ADMIN_EMAIL`)
+- `EMAIL_FROM`: a verified sender address, for example `Paddle Bay <bookings@example.com>`
+- `BREVO_API_KEY`: an API key for the Brevo transactional email service
+- `ADMIN_LOGIN_USERNAME` and `ADMIN_LOGIN_PASSWORD`: the owner dashboard credentials
+- `SUPER_ADMIN_LOGIN_USERNAME` and `SUPER_ADMIN_LOGIN_PASSWORD`: the super-admin dashboard credentials
+- `ADMIN_SESSION_SECRET`: a long random value used to sign the login session cookie
 - `CLOUDFLARE_ACCESS_TEAM_DOMAIN`: the full team URL, such as
   `https://example.cloudflareaccess.com`
 - `CLOUDFLARE_ACCESS_AUD`: the Access application's Audience (AUD) tag
@@ -143,26 +149,17 @@ secrets in the Cloudflare dashboard:
 New customer submissions enter a pending state and hold the selected court
 time. The owner can approve or decline each request from the admin dashboard;
 declining a request releases the time for another customer.
+Pending and confirmed reservations are shown separately on the customer calendar.
+New requests email both the customer and owner. Approval, decline, and cancellation
+updates email the customer; confirmed reservations also email `ADMIN_EMAIL`.
 
-`ADMIN_EMAIL` and the email allowed by the Cloudflare Access policy must match
-the authenticated Cloudflare identity exactly, including punctuation such as
-dots in the local part of the address.
+The owner dashboard is available at `/admin` for reservation approvals. The
+read-only super-admin booking history is available at `/admin/super-admin` and
+shows only confirmed and cancelled bookings.
 
-To create the path-scoped `Paddle Bay Admin` Access application for this
-deployment, run the helper from the repository root:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\create-cloudflare-access-app.ps1
-```
-
-The helper securely prompts for a temporary Cloudflare API token with
-`Access: Apps and Policies: Edit`, reuses an existing application with the same
-name, and prints the Audience (AUD) tag needed by the Worker. Revoke the
-temporary token after the application is created.
-
-Direct builds set `AUTH_PROVIDER=cloudflare-access` automatically. Admin pages
-and APIs fail closed until Access supplies a JWT whose signature, issuer, and
-audience validate and whose email matches `ADMIN_EMAIL`.
+The old Cloudflare Access application for `/admin*` must be removed or disabled
+after the new login is deployed; otherwise Cloudflare Access will continue to
+block the application's sign-in page before it can load.
 
 When using the Sites plugin, follow its skill instructions for installation, builds, and publishing. These npm commands remain available for standalone use.
 

@@ -1,1 +1,9 @@
 ADMIN_EMAIL=admin@example.com
+OWNER_EMAIL=owner@example.com
+EMAIL_FROM=Paddle Bay <bookings@example.com>
+BREVO_API_KEY=xkeysib-xxxxxxxxx
+ADMIN_LOGIN_USERNAME=admin123
+ADMIN_LOGIN_PASSWORD=change-me
+SUPER_ADMIN_LOGIN_USERNAME=ak
+SUPER_ADMIN_LOGIN_PASSWORD=change-me
+ADMIN_SESSION_SECRET=replace-with-a-long-random-secret

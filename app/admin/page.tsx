@@ -1,9 +1,8 @@
 import {
   adminSignOutPath,
   requireAdminPageUser,
-  usesCloudflareAccess,
 } from "@/app/admin-auth";
-import { isAuthorizedAdmin } from "@/app/admin-authorization";
+import { isAuthorizedRole } from "@/app/admin-authorization";
 import { BUSINESS } from "@/lib/business";
 import Link from "next/link";
 import { AdminDashboard } from "./admin-dashboard";
@@ -14,11 +13,10 @@ export default async function AdminPage() {
   const user = await requireAdminPageUser("/admin");
   const signOutPath = adminSignOutPath();
 
-  if (!user || !isAuthorizedAdmin(user)) {
+  if (!user || !isAuthorizedRole(user, "owner")) {
     return (
       <AdminAccessDenied
         signOutPath={signOutPath}
-        accessConfigured={usesCloudflareAccess()}
       />
     );
   }
@@ -34,10 +32,8 @@ export default async function AdminPage() {
 
 function AdminAccessDenied({
   signOutPath,
-  accessConfigured,
 }: {
   signOutPath: string;
-  accessConfigured: boolean;
 }) {
   return (
     <main className="grid min-h-screen place-items-center bg-[#f6f9fd] px-5 text-foreground">
@@ -52,9 +48,7 @@ function AdminAccessDenied({
         <p className="mt-5 text-sm font-medium text-[#60758d]">Administrator access</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">This account is not authorized</h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">
-          {accessConfigured
-            ? `Cloudflare Access did not provide an authorized administrator identity. Sign in with the designated ${BUSINESS.name} administrator account.`
-            : `Sign in with the designated ${BUSINESS.name} administrator account to open the reservation dashboard.`}
+          Sign in with the designated {BUSINESS.name} owner account to open the reservation dashboard.
         </p>
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
           <Link href="/" className="rounded-lg border border-border px-4 py-2.5 text-sm font-medium hover:bg-[#f6f9fd]">Customer booking</Link>

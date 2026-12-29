@@ -1,7 +1,8 @@
 import { getAdminUser } from "@/app/admin-auth";
-import { isAuthorizedAdmin } from "@/app/admin-authorization";
+import { isAuthorizedRole } from "@/app/admin-authorization";
 import { getD1 } from "@/db";
 import type { AdminReservation, ReservationStatus } from "@/lib/admin-reservations";
+import { notifyReservationStatus, type ReservationEmailDetails } from "@/lib/reservation-email";
 
 function isIsoDate(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
@@ -10,7 +11,7 @@ function isIsoDate(value: string) {
 async function getAdminApiAccess() {
   const user = await getAdminUser();
   if (!user) return { allowed: false, status: 401, message: "Sign in is required." } as const;
-  if (!isAuthorizedAdmin(user)) return { allowed: false, status: 403, message: "Administrator access is required." } as const;
+  if (!isAuthorizedRole(user, "owner")) return { allowed: false, status: 403, message: "Owner access is required." } as const;
   return { allowed: true } as const;
 }
 
@@ -71,7 +72,29 @@ export async function PATCH(request: Request) {
       return Response.json({ error: "A valid reservation and status are required." }, { status: 400 });
     }
 
-    const result = await getD1()
+    const db = getD1();
+    const reservation = await db
+      .prepare(
+        `SELECT
+          confirmation_code AS confirmationCode,
+          court_id AS courtId,
+          booking_date AS bookingDate,
+          start_time AS startTime,
+          guest_name AS guestName,
+          email,
+          phone,
+          player_count AS playerCount
+        FROM reservations
+        WHERE id = ?`,
+      )
+      .bind(id)
+      .first<Omit<ReservationEmailDetails, "selections">>();
+
+    if (!reservation) {
+      return Response.json({ error: "Reservation not found." }, { status: 404 });
+    }
+
+    const result = await db
       .prepare("UPDATE reservations SET status = ? WHERE id = ?")
       .bind(payload.status, id)
       .run();
@@ -80,6 +103,13 @@ export async function PATCH(request: Request) {
       return Response.json({ error: "Reservation not found." }, { status: 404 });
     }
 
+    await notifyReservationStatus(
+      {
+        ...reservation,
+        selections: [{ courtId: reservation.courtId, startTime: reservation.startTime }],
+      },
+      payload.status,
+    );
     return Response.json({ id, status: payload.status });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";

@@ -154,6 +154,10 @@ export function ReservationApp() {
     () => new Set(reserved.map((slot) => `${slot.courtId}-${slot.startTime}`)),
     [reserved],
   );
+  const reservationStatuses = useMemo(
+    () => new Map(reserved.map((slot) => [`${slot.courtId}-${slot.startTime}`, slot.status])),
+    [reserved],
+  );
 
   const calendarDates = useMemo(
     () => Array.from({ length: 14 }, (_, index) => addDays(calendarStart, index)),
@@ -299,7 +303,7 @@ export function ReservationApp() {
           </div>
           <div className="hidden items-center gap-4 text-sm text-white/80 sm:flex">
             <span className="flex items-center gap-2"><Clock3 className="size-4 text-[#9dc4e7]" />{BUSINESS.hours}</span>
-            <a href="/admin" className="flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 hover:bg-white/10"><Settings className="size-4" />Admin</a>
+            <a href="/admin/login" className="flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 hover:bg-white/10"><Settings className="size-4" />Admin</a>
           </div>
         </div>
       </header>
@@ -331,6 +335,7 @@ export function ReservationApp() {
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-[#d9e6f2] px-5 py-4 text-xs text-[#4f6d8d] sm:px-8">
             <span className="font-medium text-[#1b3b60]">Select one or more open slots</span>
             <span className="flex items-center gap-2"><span className="size-3 rounded border border-[#9dc4e7] bg-[#d6e8fa]" />Open</span>
+            <span className="flex items-center gap-2"><span className="size-3 rounded border border-amber-300 bg-amber-100" />Pending</span>
             <span className="flex items-center gap-2"><span className="size-3 rounded border border-[#d8d9df] bg-[#e6e7eb]" />Booked</span>
             <span className="flex items-center gap-2"><span className="size-3 rounded border border-[#0b356b] bg-[#0b356b]" />Selected</span>
           </div>
@@ -354,8 +359,9 @@ export function ReservationApp() {
                         {COURTS.map((court) => {
                           const key = `${court.id}-${time}`;
                           const isReserved = reservedKeys.has(key);
+                          const reservationStatus = reservationStatuses.get(key);
                           const isSelected = selectedKeys.has(key);
-                          return <button key={court.id} type="button" disabled={isReserved || loading} aria-pressed={isSelected} aria-label={`${court.name}, ${formatTimeRange(time)}, ${isReserved ? "booked" : isSelected ? "selected" : "open"}`} onClick={() => setSelected((current) => current.some((selection) => selectionKey(selection) === key) ? current.filter((selection) => selectionKey(selection) !== key) : [...current, { courtId: court.id, startTime: time }])} className={`min-h-12 rounded-xl border px-2 py-2 text-xs font-bold tracking-wide transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2463a6] focus-visible:ring-offset-2 ${isSelected ? "border-[#0b356b] bg-[#0b356b] text-white shadow-[0_8px_18px_rgba(11,53,107,0.18)]" : isReserved ? "cursor-not-allowed border-[#d8dfe8] bg-[#e6edf5] text-[#8a99a8]" : "border-[#9dc4e7] bg-[#d6e8fa] text-[#164f86] hover:border-[#2463a6] hover:bg-[#bedcf6]"}`}>{isSelected ? "SELECTED" : isReserved ? "BOOKED" : "OPEN"}</button>;
+                          return <button key={court.id} type="button" disabled={isReserved || loading} aria-pressed={isSelected} aria-label={`${court.name}, ${formatTimeRange(time)}, ${reservationStatus ?? (isSelected ? "selected" : "open")}`} onClick={() => setSelected((current) => current.some((selection) => selectionKey(selection) === key) ? current.filter((selection) => selectionKey(selection) !== key) : [...current, { courtId: court.id, startTime: time }])} className={`min-h-12 rounded-xl border px-2 py-2 text-xs font-bold tracking-wide transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2463a6] focus-visible:ring-offset-2 ${isSelected ? "border-[#0b356b] bg-[#0b356b] text-white shadow-[0_8px_18px_rgba(11,53,107,0.18)]" : reservationStatus === "pending" ? "cursor-not-allowed border-amber-200 bg-amber-50 text-amber-700" : isReserved ? "cursor-not-allowed border-[#d8dfe8] bg-[#e6edf5] text-[#8a99a8]" : "border-[#9dc4e7] bg-[#d6e8fa] text-[#164f86] hover:border-[#2463a6] hover:bg-[#bedcf6]"}`}>{isSelected ? "SELECTED" : reservationStatus === "pending" ? "PENDING" : isReserved ? "BOOKED" : "OPEN"}</button>;
                         })}
                       </div>
                     ))}

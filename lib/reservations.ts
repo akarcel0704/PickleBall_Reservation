@@ -21,9 +21,10 @@ export type CourtId = (typeof COURTS)[number]["id"];
 export type ReservedSlot = {
   courtId: CourtId;
   startTime: string;
+  status: "pending" | "confirmed";
 };
 
-export type ReservationSelection = ReservedSlot;
+export type ReservationSelection = Omit<ReservedSlot, "status">;
 
 export type BookingDetails = {
   courtId: CourtId;
