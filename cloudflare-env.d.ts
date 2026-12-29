@@ -1,7 +1,7 @@
 declare namespace Cloudflare {
   interface Env {
     DB?: D1Database;
-    BUCKET?: R2Bucket;
+    PAYMENT_PROOFS?: R2Bucket;
     ADMIN_EMAIL?: string;
     OWNER_EMAIL?: string;
     EMAIL_FROM?: string;

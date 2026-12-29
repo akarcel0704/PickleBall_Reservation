@@ -1,5 +1,6 @@
 import { getD1 } from "@/db";
 import { notifyNewReservation } from "@/lib/reservation-email";
+import { expireUnpaidReservations, PAYMENT_WINDOW_MS } from "@/lib/reservation-expiration";
 import {
   COURTS,
   TIME_SLOTS,
@@ -36,6 +37,7 @@ export async function GET(request: Request) {
   }
 
   try {
+    await expireUnpaidReservations();
     const result = await getD1()
       .prepare(
         `SELECT court_id AS courtId, start_time AS startTime, status
@@ -54,6 +56,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    await expireUnpaidReservations();
     const payload = (await request.json()) as Partial<BookingDetails> &
       Partial<Pick<BatchBookingDetails, "selections">>;
     const guestName = payload.guestName?.trim() ?? "";
@@ -99,6 +102,8 @@ export async function POST(request: Request) {
     }
 
     const requestGroupCode = `PB-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const createdAt = Date.now();
+    const paymentDeadline = createdAt + PAYMENT_WINDOW_MS;
     // Each selected slot is stored as its own reservation row. The confirmation
     // code has a unique index, so suffix each row while keeping a shared prefix
     // that makes one multi-slot request easy to recognize in the admin view.
@@ -110,8 +115,8 @@ export async function POST(request: Request) {
       database
         .prepare(
           `INSERT INTO reservations
-            (confirmation_code, court_id, booking_date, start_time, guest_name, email, phone, player_count, status, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+            (confirmation_code, court_id, booking_date, start_time, guest_name, email, phone, player_count, status, created_at, request_group_code, payment_deadline)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
         )
         .bind(
           confirmationCodes[index],
@@ -122,7 +127,9 @@ export async function POST(request: Request) {
           email,
           phone,
           playerCount,
-          Date.now(),
+          createdAt,
+          requestGroupCode,
+          paymentDeadline,
         ),
     );
     await database.batch(statements);
@@ -139,6 +146,8 @@ export async function POST(request: Request) {
       playerCount,
       status: "pending" as const,
       selections,
+      paymentDeadline,
+      paymentUrl: new URL(`/payment?code=${encodeURIComponent(confirmationCodes[0])}`, request.url).toString(),
     };
     await notifyNewReservation(reservation);
 

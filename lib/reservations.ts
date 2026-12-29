@@ -45,6 +45,8 @@ export type BookingRequestReceipt = BookingDetails & {
   confirmationCode: string;
   status: "pending";
   selections: ReservationSelection[];
+  paymentDeadline: number;
+  paymentUrl: string;
 };
 
 function timeZonePart(now: Date, type: "year" | "month" | "day" | "hour" | "minute") {

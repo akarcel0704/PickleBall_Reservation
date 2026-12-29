@@ -14,4 +14,7 @@ export type AdminReservation = {
   playerCount: number;
   status: ReservationStatus;
   createdAt: number;
+  paymentDeadline: number | null;
+  paymentProofUploadedAt: number | null;
+  hasPaymentProof: boolean;
 };

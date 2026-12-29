@@ -22,6 +22,13 @@
       "when": 1790641587473,
       "tag": "0002_pending_approval",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798549764302,
+      "tag": "0003_married_secret_warriors",
+      "breakpoints": true
     }
   ]
 }

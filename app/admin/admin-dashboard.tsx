@@ -8,6 +8,7 @@ import {
   CircleOff,
   Clock3,
   Hourglass,
+  Image,
   LogOut,
   RefreshCw,
   ShieldCheck,
@@ -117,9 +118,7 @@ export function AdminDashboard({ adminName, adminEmail, signOutPath, view = "own
           body: JSON.stringify({ id, status }),
         }),
       );
-      setReservations((current) =>
-        current.map((reservation) => (reservation.id === id ? { ...reservation, status } : reservation)),
-      );
+      await loadReservations(date);
       const messages: Record<ReservationStatus, string> = {
         pending: "Reservation returned to pending review.",
         confirmed: "Reservation approved.",
@@ -186,7 +185,7 @@ export function AdminDashboard({ adminName, adminEmail, signOutPath, view = "own
             <div className="px-6 py-16 text-center"><CalendarDays className="mx-auto size-9 text-[#9aacb4]" /><h3 className="mt-4 font-semibold">{isSuperAdminView ? "No confirmed or cancelled bookings" : "No reservations for this date"}</h3><p className="mt-1 text-sm text-muted-foreground">{isSuperAdminView ? "Choose another date to view booking history." : "New customer bookings will appear here automatically."}</p></div>
           ) : (
             <Table>
-              <TableHeader><TableRow className="bg-[#f6f9fd]"><TableHead className="pl-6">Time</TableHead><TableHead>Court</TableHead><TableHead>Guest</TableHead><TableHead>Players</TableHead><TableHead>Request code</TableHead><TableHead>Status</TableHead>{!isSuperAdminView && <TableHead className="pr-6 text-right">Action</TableHead>}</TableRow></TableHeader>
+              <TableHeader><TableRow className="bg-[#f6f9fd]"><TableHead className="pl-6">Time</TableHead><TableHead>Court</TableHead><TableHead>Guest</TableHead><TableHead>Players</TableHead><TableHead>Request code</TableHead>{!isSuperAdminView && <TableHead>Payment</TableHead>}<TableHead>Status</TableHead>{!isSuperAdminView && <TableHead className="pr-6 text-right">Action</TableHead>}</TableRow></TableHeader>
               <TableBody>
                 {reservations.map((reservation) => (
                   <TableRow key={reservation.id} className={["declined", "cancelled"].includes(reservation.status) ? "bg-[#fafafa] text-muted-foreground" : ""}>
@@ -195,11 +194,18 @@ export function AdminDashboard({ adminName, adminEmail, signOutPath, view = "own
                     <TableCell><div className="min-w-44"><p className="font-medium text-foreground">{reservation.guestName}</p><p className="text-xs text-muted-foreground">{reservation.phone} · {reservation.email}</p></div></TableCell>
                     <TableCell>{reservation.playerCount}</TableCell>
                     <TableCell className="font-mono text-xs">{reservation.confirmationCode}</TableCell>
+                    {!isSuperAdminView && <TableCell>
+                      {reservation.hasPaymentProof ? (
+                        <a href={`/api/admin/payment-proof?id=${reservation.id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-[#2463a6] hover:underline"><Image className="size-4" />View proof</a>
+                      ) : reservation.status === "pending" ? (
+                        <span className="text-xs text-amber-700">Awaiting proof</span>
+                      ) : <span className="text-xs text-muted-foreground">—</span>}
+                    </TableCell>}
                     <TableCell><ReservationStatusBadge status={reservation.status} /></TableCell>
                     {!isSuperAdminView && <TableCell className="pr-6 text-right">
                       {reservation.status === "pending" ? (
                         <div className="flex justify-end gap-2">
-                          <Button size="sm" className="bg-[#5f8e10] text-white hover:bg-[#4d740d]" disabled={updatingId === reservation.id} onClick={() => void updateStatus(reservation.id, "confirmed")}>Approve</Button>
+                          <Button size="sm" className="bg-[#5f8e10] text-white hover:bg-[#4d740d]" disabled={updatingId === reservation.id || !reservation.hasPaymentProof} onClick={() => void updateStatus(reservation.id, "confirmed")}>{reservation.hasPaymentProof ? "Approve" : "Awaiting proof"}</Button>
                           <AlertDialog>
                             <AlertDialogTrigger asChild><Button variant="outline" size="sm" className="text-red-700 hover:bg-red-50 hover:text-red-800" disabled={updatingId === reservation.id}>Decline</Button></AlertDialogTrigger>
                             <AlertDialogContent>

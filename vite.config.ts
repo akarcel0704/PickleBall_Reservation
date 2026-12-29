@@ -44,7 +44,9 @@ const localBindingConfig = {
     ? [
         {
           binding: r2,
-          bucket_name: "site-creator-r2",
+          bucket_name: directCloudflareDeploy
+            ? "pickleball-reservation-payment-proofs"
+            : "site-creator-r2",
         },
       ]
     : [],

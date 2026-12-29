@@ -2,6 +2,7 @@ import { getAdminUser } from "@/app/admin-auth";
 import { isAuthorizedRole } from "@/app/admin-authorization";
 import { getD1 } from "@/db";
 import type { AdminReservation, ReservationStatus } from "@/lib/admin-reservations";
+import { expireUnpaidReservations } from "@/lib/reservation-expiration";
 import { notifyReservationStatus, type ReservationEmailDetails } from "@/lib/reservation-email";
 
 function isIsoDate(value: string) {
@@ -27,6 +28,7 @@ export async function GET(request: Request) {
   }
 
   try {
+    await expireUnpaidReservations();
     const result = await getD1()
       .prepare(
         `SELECT
@@ -40,7 +42,10 @@ export async function GET(request: Request) {
           phone,
           player_count AS playerCount,
           status,
-          created_at AS createdAt
+          created_at AS createdAt,
+          payment_deadline AS paymentDeadline,
+          payment_proof_uploaded_at AS paymentProofUploadedAt,
+          CASE WHEN payment_proof_key IS NOT NULL THEN 1 ELSE 0 END AS hasPaymentProof
         FROM reservations
         WHERE booking_date = ?
         ORDER BY start_time, court_id, created_at`,
@@ -61,6 +66,7 @@ export async function PATCH(request: Request) {
   }
 
   try {
+    await expireUnpaidReservations();
     const payload = (await request.json()) as { id?: number; status?: ReservationStatus };
     const id = Number(payload.id);
     if (
@@ -83,20 +89,35 @@ export async function PATCH(request: Request) {
           guest_name AS guestName,
           email,
           phone,
-          player_count AS playerCount
+          player_count AS playerCount,
+          request_group_code AS requestGroupCode,
+          payment_deadline AS paymentDeadline,
+          payment_proof_key AS paymentProofKey
         FROM reservations
         WHERE id = ?`,
       )
       .bind(id)
-      .first<Omit<ReservationEmailDetails, "selections">>();
+      .first<Omit<ReservationEmailDetails, "selections"> & {
+        requestGroupCode: string | null;
+        paymentDeadline: number | null;
+        paymentProofKey: string | null;
+      }>();
 
     if (!reservation) {
       return Response.json({ error: "Reservation not found." }, { status: 404 });
     }
 
+    if (payload.status === "confirmed" && !reservation.paymentProofKey) {
+      return Response.json({ error: "Payment proof is required before approval." }, { status: 409 });
+    }
+
     const result = await db
-      .prepare("UPDATE reservations SET status = ? WHERE id = ?")
-      .bind(payload.status, id)
+      .prepare(
+        reservation.requestGroupCode
+          ? "UPDATE reservations SET status = ? WHERE request_group_code = ?"
+          : "UPDATE reservations SET status = ? WHERE id = ?",
+      )
+      .bind(payload.status, reservation.requestGroupCode ?? id)
       .run();
 
     if (!result.meta.changes) {

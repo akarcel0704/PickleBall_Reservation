@@ -17,6 +17,8 @@ export type ReservationEmailDetails = {
   phone: string;
   playerCount: number;
   selections: ReservationSelection[];
+  paymentDeadline?: number;
+  paymentUrl?: string;
 };
 
 type ReservationStatus = "pending" | "confirmed" | "declined" | "cancelled";
@@ -96,13 +98,19 @@ export async function notifyNewReservation(reservation: ReservationEmailDetails)
   const safeDate = escapeHtml(summary.date);
   const slotsText = textSlots(summary.slots);
   const slotsHtml = htmlSlots(summary.slots);
+  const paymentText = reservation.paymentUrl
+    ? `Upload your payment screenshot within 1 hour here: ${reservation.paymentUrl}`
+    : "Upload your payment screenshot within 1 hour from the booking confirmation page.";
+  const paymentHtml = reservation.paymentUrl
+    ? `<p><strong>Payment required:</strong> Upload your payment screenshot within 1 hour using <a href="${escapeHtml(reservation.paymentUrl)}">this payment upload page</a>.</p>`
+    : "<p><strong>Payment required:</strong> Upload your payment screenshot within 1 hour from the booking confirmation page.</p>";
 
   await Promise.all([
     sendEmail(
       reservation.email,
       `Reservation request received · ${reservation.confirmationCode}`,
-      `Hi ${reservation.guestName},\n\nWe received your Paddle Bay reservation request. It is pending owner approval.\n\nRequest code: ${reservation.confirmationCode}\nDate: ${summary.date}\nSlots:\n${slotsText}\nPlayers: ${reservation.playerCount}\n\nWe will email you again when the owner approves or declines the request.`,
-      `<p>Hi ${safeName},</p><p>We received your Paddle Bay reservation request. It is <strong>pending owner approval</strong>.</p><p><strong>Request code:</strong> ${safeCode}<br><strong>Date:</strong> ${safeDate}<br><strong>Slots:</strong></p>${slotsHtml}<p><strong>Players:</strong> ${reservation.playerCount}</p><p>We will email you again when the owner approves or declines the request.</p>`,
+      `Hi ${reservation.guestName},\n\nWe received your Paddle Bay reservation request. It is pending owner approval.\n\nRequest code: ${reservation.confirmationCode}\nDate: ${summary.date}\nSlots:\n${slotsText}\nPlayers: ${reservation.playerCount}\n\n${paymentText}\nIf payment proof is not uploaded within 1 hour, the request will be declined automatically.`,
+      `<p>Hi ${safeName},</p><p>We received your Paddle Bay reservation request. It is <strong>pending owner approval</strong>.</p><p><strong>Request code:</strong> ${safeCode}<br><strong>Date:</strong> ${safeDate}<br><strong>Slots:</strong></p>${slotsHtml}<p><strong>Players:</strong> ${reservation.playerCount}</p>${paymentHtml}<p>If payment proof is not uploaded within 1 hour, the request will be declined automatically.</p>`,
     ),
     sendEmail(
       env.OWNER_EMAIL?.trim() || env.ADMIN_EMAIL?.trim() || "",
