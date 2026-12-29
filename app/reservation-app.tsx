@@ -42,6 +42,7 @@ import {
   courtName,
   formatBookingDate,
   formatTimeRange,
+  isPastBookingSlot,
   todayIso,
   type BookingDetails,
   type BookingRequestReceipt,
@@ -116,6 +117,7 @@ export function ReservationApp() {
   const [selected, setSelected] = useState<SelectedSlot[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [clock, setClock] = useState(() => new Date());
   const [loadError, setLoadError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<BookingRequestReceipt | null>(null);
   const [guest, setGuest] = useState({
@@ -150,6 +152,11 @@ export function ReservationApp() {
     return () => window.clearTimeout(timeout);
   }, [date, refreshAvailability]);
 
+  useEffect(() => {
+    const interval = window.setInterval(() => setClock(new Date()), 30_000);
+    return () => window.clearInterval(interval);
+  }, []);
+
   const reservedKeys = useMemo(
     () => new Set(reserved.map((slot) => `${slot.courtId}-${slot.startTime}`)),
     [reserved],
@@ -164,20 +171,24 @@ export function ReservationApp() {
     [calendarStart],
   );
   const monthRange = formatMonthRange(calendarDates[0], calendarDates[calendarDates.length - 1]);
-  const selectedKeys = useMemo(() => new Set(selected.map(selectionKey)), [selected]);
-  const selectedCount = selected.length;
+  const activeSelected = useMemo(
+    () => selected.filter((selection) => !isPastBookingSlot(date, selection.startTime, clock)),
+    [clock, date, selected],
+  );
+  const selectedKeys = useMemo(() => new Set(activeSelected.map(selectionKey)), [activeSelected]);
+  const selectedCount = activeSelected.length;
   const totalAmount = selectedCount * HOURLY_RATE;
   const selectedByCourt = useMemo(
     () =>
       COURTS.map((court) => ({
         court,
-        slots: selected
+        slots: activeSelected
           .filter((selection) => selection.courtId === court.id)
           .sort(
             (a, b) => TIME_SLOTS.indexOf(a.startTime) - TIME_SLOTS.indexOf(b.startTime),
           ),
       })).filter(({ slots }) => slots.length > 0),
-    [selected],
+    [activeSelected],
   );
 
   const createReservation = useCallback(
@@ -221,7 +232,7 @@ export function ReservationApp() {
             return {
               date: requestedDate,
               available: COURTS.flatMap((court) =>
-                TIME_SLOTS.filter((time) => !bookedKeys.has(`${court.id}-${time}`)).map((time) => ({
+                TIME_SLOTS.filter((time) => !bookedKeys.has(`${court.id}-${time}`) && !isPastBookingSlot(requestedDate, time)).map((time) => ({
                   courtId: court.id,
                   courtName: court.name,
                   startTime: time,
@@ -272,12 +283,12 @@ export function ReservationApp() {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (selected.length === 0) return;
+    if (activeSelected.length === 0) return;
     setSubmitting(true);
     try {
       await createReservation({
         bookingDate: date,
-        selections: selected,
+        selections: activeSelected,
         guestName: guest.guestName,
         email: guest.email,
         phone: guest.phone,
@@ -360,8 +371,9 @@ export function ReservationApp() {
                           const key = `${court.id}-${time}`;
                           const isReserved = reservedKeys.has(key);
                           const reservationStatus = reservationStatuses.get(key);
+                          const isPast = isPastBookingSlot(date, time, clock);
                           const isSelected = selectedKeys.has(key);
-                          return <button key={court.id} type="button" disabled={isReserved || loading} aria-pressed={isSelected} aria-label={`${court.name}, ${formatTimeRange(time)}, ${reservationStatus ?? (isSelected ? "selected" : "open")}`} onClick={() => setSelected((current) => current.some((selection) => selectionKey(selection) === key) ? current.filter((selection) => selectionKey(selection) !== key) : [...current, { courtId: court.id, startTime: time }])} className={`min-h-12 rounded-xl border px-2 py-2 text-xs font-bold tracking-wide transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2463a6] focus-visible:ring-offset-2 ${isSelected ? "border-[#0b356b] bg-[#0b356b] text-white shadow-[0_8px_18px_rgba(11,53,107,0.18)]" : reservationStatus === "pending" ? "cursor-not-allowed border-amber-200 bg-amber-50 text-amber-700" : isReserved ? "cursor-not-allowed border-[#d8dfe8] bg-[#e6edf5] text-[#8a99a8]" : "border-[#9dc4e7] bg-[#d6e8fa] text-[#164f86] hover:border-[#2463a6] hover:bg-[#bedcf6]"}`}>{isSelected ? "SELECTED" : reservationStatus === "pending" ? "PENDING" : isReserved ? "BOOKED" : "OPEN"}</button>;
+                          return <button key={court.id} type="button" disabled={isReserved || isPast || loading} aria-pressed={isSelected} aria-label={`${court.name}, ${formatTimeRange(time)}, ${reservationStatus ?? (isPast ? "unavailable, time passed" : isSelected ? "selected" : "open")}`} onClick={() => setSelected((current) => current.some((selection) => selectionKey(selection) === key) ? current.filter((selection) => selectionKey(selection) !== key) : [...current, { courtId: court.id, startTime: time }])} className={`min-h-12 rounded-xl border px-2 py-2 text-xs font-bold tracking-wide transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2463a6] focus-visible:ring-offset-2 ${isSelected ? "border-[#0b356b] bg-[#0b356b] text-white shadow-[0_8px_18px_rgba(11,53,107,0.18)]" : isPast ? "cursor-not-allowed border-[#d8d9df] bg-[#e6e7eb] text-[#8a99a8]" : reservationStatus === "pending" ? "cursor-not-allowed border-amber-200 bg-amber-50 text-amber-700" : isReserved ? "cursor-not-allowed border-[#d8dfe8] bg-[#e6edf5] text-[#8a99a8]" : "border-[#9dc4e7] bg-[#d6e8fa] text-[#164f86] hover:border-[#2463a6] hover:bg-[#bedcf6]"}`}>{isSelected ? "SELECTED" : isPast ? "UNAVAILABLE" : reservationStatus === "pending" ? "PENDING" : isReserved ? "BOOKED" : "OPEN"}</button>;
                         })}
                       </div>
                     ))}
@@ -393,7 +405,7 @@ export function ReservationApp() {
                 <fieldset disabled={selectedCount === 0 || submitting} className="space-y-4 disabled:opacity-55">
                   <div><Label htmlFor="guest-name" className="mb-2">Full name</Label><Input id="guest-name" required autoComplete="name" value={guest.guestName} onChange={(event) => setGuest({ ...guest, guestName: event.target.value })} placeholder="Juan Dela Cruz" className="h-11" /></div>
                   <div><Label htmlFor="email" className="mb-2">Email</Label><Input id="email" type="email" required autoComplete="email" value={guest.email} onChange={(event) => setGuest({ ...guest, email: event.target.value })} placeholder="juan@example.com" className="h-11" /></div>
-                  <div><Label htmlFor="phone" className="mb-2">Mobile number</Label><Input id="phone" type="tel" required autoComplete="tel" value={guest.phone} onChange={(event) => setGuest({ ...guest, phone: event.target.value })} placeholder="09XX XXX XXXX" className="h-11" /></div>
+                  <div><Label htmlFor="phone" className="mb-2">Mobile number</Label><Input id="phone" type="tel" required inputMode="numeric" minLength={11} maxLength={11} pattern="[0-9]{11}" title="Enter exactly 11 digits." autoComplete="tel" value={guest.phone} onChange={(event) => setGuest({ ...guest, phone: event.target.value.replace(/\D/g, "").slice(0, 11) })} placeholder="09XXXXXXXXX" className="h-11" /></div>
                   <div><Label htmlFor="players" className="mb-2">Number of players</Label><Select value={guest.playerCount} onValueChange={(value) => setGuest({ ...guest, playerCount: value })}><SelectTrigger id="players" className="h-11 w-full"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5,6,7,8].map((count) => <SelectItem key={count} value={String(count)}>{count} player{count === 1 ? "" : "s"}</SelectItem>)}</SelectContent></Select></div>
                   <Button type="submit" size="lg" className="mt-2 h-12 w-full bg-[#0b356b] text-white hover:bg-[#08284f]">{submitting ? "Submitting…" : <>Request reservation · {formatPeso(totalAmount)} <ChevronRight /></>}</Button>
                 </fieldset>

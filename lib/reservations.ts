@@ -10,6 +10,7 @@ export const HOURLY_RATE = 150;
 const OPENING_HOUR = 8;
 const CLOSING_HOUR = 2;
 const SLOT_COUNT = (CLOSING_HOUR - OPENING_HOUR + 24) % 24;
+export const BUSINESS_TIME_ZONE = "Asia/Manila";
 
 export const TIME_SLOTS = Array.from({ length: SLOT_COUNT }, (_, index) => {
   const hour = (OPENING_HOUR + index) % 24;
@@ -46,10 +47,26 @@ export type BookingRequestReceipt = BookingDetails & {
   selections: ReservationSelection[];
 };
 
-export function todayIso() {
-  const now = new Date();
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 10);
+function timeZonePart(now: Date, type: "year" | "month" | "day" | "hour" | "minute") {
+  const options: Intl.DateTimeFormatOptions = { timeZone: BUSINESS_TIME_ZONE };
+  if (type === "year") options.year = "numeric";
+  else options[type] = "2-digit";
+  if (type === "hour") options.hourCycle = "h23";
+  return new Intl.DateTimeFormat("en-US", options)
+    .formatToParts(now)
+    .find((part) => part.type === type)?.value ?? "00";
+}
+
+export function todayIso(now = new Date()) {
+  return `${timeZonePart(now, "year")}-${timeZonePart(now, "month")}-${timeZonePart(now, "day")}`;
+}
+
+export function isPastBookingSlot(bookingDate: string, startTime: string, now = new Date()) {
+  const currentDate = todayIso(now);
+  if (bookingDate < currentDate) return true;
+  if (bookingDate > currentDate) return false;
+  const currentTime = `${timeZonePart(now, "hour")}:${timeZonePart(now, "minute")}`;
+  return startTime <= currentTime;
 }
 
 export function formatBookingDate(value: string) {

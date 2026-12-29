@@ -5,8 +5,10 @@ import {
   TIME_SLOTS,
   type BatchBookingDetails,
   type BookingDetails,
+  isPastBookingSlot,
   type ReservationSelection,
   type ReservedSlot,
+  todayIso,
 } from "@/lib/reservations";
 
 const courtIds = new Set(COURTS.map((court) => court.id));
@@ -58,7 +60,7 @@ export async function POST(request: Request) {
     const email = payload.email?.trim().toLowerCase() ?? "";
     const phone = payload.phone?.trim() ?? "";
     const playerCount = Number(payload.playerCount);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayIso();
     const selections: ReservationSelection[] = Array.isArray(payload.selections)
       ? payload.selections.map((selection) => ({
           courtId: selection.courtId,
@@ -78,11 +80,14 @@ export async function POST(request: Request) {
       selections.length === 0 ||
       uniqueSelectionKeys.size !== selections.length ||
       selections.some(
-        (selection) => !courtIds.has(selection.courtId) || !validTimes.has(selection.startTime),
+        (selection) =>
+          !courtIds.has(selection.courtId) ||
+          !validTimes.has(selection.startTime) ||
+          isPastBookingSlot(payload.bookingDate ?? "", selection.startTime),
       ) ||
       guestName.length < 2 ||
       !/^\S+@\S+\.\S+$/.test(email) ||
-      phone.length < 7 ||
+      !/^\d{11}$/.test(phone) ||
       !Number.isInteger(playerCount) ||
       playerCount < 1 ||
       playerCount > 8
